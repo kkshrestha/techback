@@ -3,7 +3,11 @@ import { DataTypes } from "sequelize";
 import sequelize from "../config/sequelize.js";
 
 const Service = sequelize.define("Service", {
-  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  id: { 
+    type: DataTypes.INTEGER, 
+    primaryKey: true, 
+    autoIncrement: true 
+  },
 
   name: {
     type: DataTypes.STRING(255),
@@ -12,6 +16,19 @@ const Service = sequelize.define("Service", {
     validate: {
       notEmpty: { msg: "Service name cannot be empty" },
       len: { args: [2, 255], msg: "Service name must be between 2 and 255 characters" }
+    }
+  },
+
+  slug: {
+    type: DataTypes.STRING(300),
+    allowNull: false,
+    unique: { msg: "Service slug must be unique" },
+    validate: {
+      notEmpty: { msg: "Slug cannot be empty" },
+      is: {
+        args: /^[a-z0-9-]+$/,
+        msg: "Slug can only contain lowercase letters, numbers, and hyphens"
+      }
     }
   },
 
@@ -59,14 +76,27 @@ const Service = sequelize.define("Service", {
   tableName: "services",
   indexes: [
     { unique: true, fields: ["name"] },
+    { unique: true, fields: ["slug"] },
     { fields: ["serviceCategoryId"] },
     { fields: ["availability"] },
     { fields: ["createdAt"] }
   ],
   hooks: {
     beforeValidate: (service) => {
+      // Trim fields
       if (service.name) service.name = service.name.trim();
       if (service.description) service.description = service.description.trim();
+      
+      // Auto-generate slug from name if not provided
+      if (service.name && !service.slug) {
+        service.slug = service.name
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9\s-]/g, '') // Remove special characters
+          .replace(/\s+/g, '-') // Replace spaces with hyphens
+          .replace(/-+/g, '-') // Replace multiple hyphens with single
+          .replace(/^-+|-+$/g, ''); // Remove leading/trailing hyphens
+      }
     }
   }
 });

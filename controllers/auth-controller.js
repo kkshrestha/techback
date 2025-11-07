@@ -23,8 +23,7 @@ export const login = async (req, res) => {
   try {
     const user = await User.findOne({ where: { email } });
     if (!user) return res.status(401).json({ message: "Unable to find user" });
-
-    const passwordMatch = password === user.password;
+    const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) return res.status(401).json({ message: "Invalid Credentials" });
 
     const token = jwt.sign({ id: user.id }, 'raju1234');

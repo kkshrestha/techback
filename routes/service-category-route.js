@@ -1,3 +1,4 @@
+// routes/service-category-routes.js
 import express from "express";
 import multer from "multer";
 import verifyAuth from "../middleware/verify-auth.js";
@@ -8,6 +9,7 @@ import {
   getServiceCategories,
   getServiceCategoryById,
   getServiceCategoriesWithServices,
+  getServiceCategoriesByService,
 } from "../controllers/service-category-controller.js";
 
 const router = express.Router();
@@ -23,8 +25,11 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
+// existing route that returns all categories with their services
 router.get("/service-category-services", getServiceCategoriesWithServices);
 
+// NEW: get categories for a specific service (by slug or id)
+router.get("/service-category-services/:slug", getServiceCategoriesByService);
 
 router.get("/", getServiceCategories);
 router.get("/:id", getServiceCategoryById);

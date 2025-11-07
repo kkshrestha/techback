@@ -6,7 +6,7 @@ import { Op } from "sequelize";
 import Service from "../models/Service-model.js";
 import ServiceCategory from "../models/service-category-model.js";
 
-
+// Get all services
 export const getServices = async (req, res) => {
   try {
     const services = await Service.findAll({
@@ -14,7 +14,7 @@ export const getServices = async (req, res) => {
         {
           model: ServiceCategory,
           as: "serviceCategory",
-          attributes: ["id", "name"],
+          attributes: ["id", "name", "slug"],
         },
       ],
       order: [["createdAt", "DESC"]],
@@ -35,27 +35,42 @@ export const getServices = async (req, res) => {
   }
 };
 
-
+// Get service by ID or Slug
 export const getServiceById = async (req, res) => {
   const { id } = req.params;
 
-  if (!id || isNaN(id)) {
+  if (!id) {
     return res.status(400).json({
       success: false,
-      message: "Invalid service ID",
+      message: "Service identifier is required",
     });
   }
 
   try {
-    const service = await Service.findByPk(id, {
+    // Try to find by slug first
+    let service = await Service.findOne({
+      where: { slug: id },
       include: [
         {
           model: ServiceCategory,
           as: "serviceCategory",
-          attributes: ["id", "name"],
+          attributes: ["id", "name", "slug"],
         },
       ],
     });
+
+    // If not found and id is numeric, try by primary key
+    if (!service && !isNaN(id)) {
+      service = await Service.findByPk(id, {
+        include: [
+          {
+            model: ServiceCategory,
+            as: "serviceCategory",
+            attributes: ["id", "name", "slug"],
+          },
+        ],
+      });
+    }
 
     if (!service) {
       return res.status(404).json({
@@ -69,7 +84,7 @@ export const getServiceById = async (req, res) => {
       data: service,
     });
   } catch (error) {
-    console.error("Error fetching service by ID:", error);
+    console.error("Error fetching service:", error);
     res.status(500).json({
       success: false,
       message: "Unable to get service",
@@ -78,9 +93,9 @@ export const getServiceById = async (req, res) => {
   }
 };
 
-
+// Add new service
 export const addService = async (req, res) => {
-  const { name, availability, description, serviceCategoryId } = req.body;
+  const { name, availability, description, serviceCategoryId, slug } = req.body;
   const image = req.files?.image ? req.files.image[0].path : null;
 
   if (!name || !availability || !description || !serviceCategoryId) {
@@ -98,7 +113,7 @@ export const addService = async (req, res) => {
   }
 
   try {
-    // validate category
+    // Validate category exists
     const categoryExists = await ServiceCategory.findByPk(serviceCategoryId);
     if (!categoryExists) {
       if (image && fs.existsSync(image)) fs.unlinkSync(image);
@@ -108,17 +123,24 @@ export const addService = async (req, res) => {
       });
     }
 
-    const newService = await Service.create({
+    const serviceData = {
       name: String(name).trim(),
       availability,
       description: String(description).trim(),
       image,
       serviceCategoryId: parseInt(serviceCategoryId, 10),
-    });
+    };
+
+    // Add slug if provided, otherwise model hook will generate it
+    if (slug) {
+      serviceData.slug = String(slug).trim();
+    }
+
+    const newService = await Service.create(serviceData);
 
     const created = await Service.findByPk(newService.id, {
       include: [
-        { model: ServiceCategory, as: "serviceCategory", attributes: ["id", "name"] },
+        { model: ServiceCategory, as: "serviceCategory", attributes: ["id", "name", "slug"] },
       ],
     });
 
@@ -133,9 +155,10 @@ export const addService = async (req, res) => {
     if (image && fs.existsSync(image)) fs.unlinkSync(image);
 
     if (error.name === "SequelizeUniqueConstraintError") {
+      const field = error.errors[0]?.path;
       return res.status(409).json({
         success: false,
-        message: "Service name already exists",
+        message: `Service ${field} already exists`,
       });
     }
 
@@ -147,10 +170,10 @@ export const addService = async (req, res) => {
   }
 };
 
-
+// Update service
 export const updateService = async (req, res) => {
   const { id } = req.params;
-  const { name, availability, description, serviceCategoryId } = req.body;
+  const { name, availability, description, serviceCategoryId, slug } = req.body;
   const image = req.files?.image ? req.files.image[0].path : null;
 
   if (!id || isNaN(id)) {
@@ -170,6 +193,7 @@ export const updateService = async (req, res) => {
       });
     }
 
+    // Validate category if provided
     if (serviceCategoryId) {
       const cat = await ServiceCategory.findByPk(serviceCategoryId);
       if (!cat) {
@@ -200,12 +224,13 @@ export const updateService = async (req, res) => {
     if (description) updateData.description = String(description).trim();
     if (serviceCategoryId) updateData.serviceCategoryId = parseInt(serviceCategoryId, 10);
     if (image) updateData.image = image;
+    if (slug) updateData.slug = String(slug).trim();
 
     await service.update(updateData);
 
     const updated = await Service.findByPk(id, {
       include: [
-        { model: ServiceCategory, as: "serviceCategory", attributes: ["id", "name"] },
+        { model: ServiceCategory, as: "serviceCategory", attributes: ["id", "name", "slug"] },
       ],
     });
 
@@ -220,9 +245,10 @@ export const updateService = async (req, res) => {
     if (image && fs.existsSync(image)) fs.unlinkSync(image);
 
     if (error.name === "SequelizeUniqueConstraintError") {
+      const field = error.errors[0]?.path;
       return res.status(409).json({
         success: false,
-        message: "Service name already exists",
+        message: `Service ${field} already exists`,
       });
     }
 
@@ -234,7 +260,7 @@ export const updateService = async (req, res) => {
   }
 };
 
-
+// Delete service
 export const deleteService = async (req, res) => {
   const { id } = req.params;
 
@@ -254,7 +280,7 @@ export const deleteService = async (req, res) => {
       });
     }
 
-    // delete stored image
+    // Delete stored image
     if (service.image) {
       const imgPath = path.join(".", service.image);
       if (fs.existsSync(imgPath)) {
@@ -283,7 +309,7 @@ export const deleteService = async (req, res) => {
   }
 };
 
-
+// Shop services with filters
 export const shopServices = async (req, res) => {
   try {
     const {
@@ -324,7 +350,7 @@ export const shopServices = async (req, res) => {
     const { count, rows: services } = await Service.findAndCountAll({
       where: filter,
       include: [
-        { model: ServiceCategory, as: "serviceCategory", attributes: ["id", "name"] },
+        { model: ServiceCategory, as: "serviceCategory", attributes: ["id", "name", "slug"] },
       ],
       limit: parseInt(limit, 10),
       offset,
@@ -352,7 +378,7 @@ export const shopServices = async (req, res) => {
   }
 };
 
-
+// Send service inquiry email
 export const getServiceMessage = async (req, res) => {
   const { serviceName, name, phone, email, message } = req.body;
 

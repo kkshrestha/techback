@@ -2,9 +2,9 @@ import mysql from "mysql2";
 
 const connection = mysql.createConnection({
   host: 'localhost',
-  user: 'root',
-  password: 'solution',
-  database: 'jayaramDb'
+  user: 'Admin',
+  password: 'Admin@123',
+  database: 'techversitydb'
 });
 
 connection.connect((err) => {

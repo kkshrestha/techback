@@ -59,7 +59,8 @@ export const addCertificate = async (req, res) => {
       status,
     } = req.body;
 
-    const image = req.files?.image ? req.files.image[0].path : null;
+    const image = req.files?.image ? `certificates/${req.files.image[0].filename}` : null;
+
 
     const created = await Certificate.create({
       certificateNo,

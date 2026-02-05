@@ -1,0 +1,12 @@
+ddxs# ===============================
+# Node.js Backend Configuration
+# ===============================
+Options +FollowSymLinks
+RewriteEngine On
+
+# Force HTTPS (optional but recommended)
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Proxy all requests to Node app running on assigned port
+RewriteRule ^(.*)$ http://127.0.0.1:8000/$1 [P,L]

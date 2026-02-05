@@ -1,14 +1,11 @@
-// controllers/category-controller.js
 import Category from "../models/category-model.js";
 import Product from "../models/product-model.js";
 import fs from "fs";
 import path from "path";
 import { Op } from "sequelize";
 
-// Convert stored web path "/uploads/..." to filesystem path "uploads/..."
 const toFsPath = (maybeWebPath) => (maybeWebPath ? maybeWebPath.replace(/^\//, "") : null);
 
-// -------------------- LIST --------------------
 export const getCategory = async (req, res) => {
   try {
     const {
@@ -373,6 +370,7 @@ export const getCategoryProductWithSlug = async (req, res) => {
   }
 
   try {
+
     const {
       page = 1,
       limit = 12,
@@ -412,10 +410,11 @@ export const getCategoryProductWithSlug = async (req, res) => {
       distinct: true,
     });
 
+    // ✅ FIXED: Return "products" instead of "data"
     res.status(200).json({
       success: true,
       category: category.toPublicJSON(),
-      data: rows.map((p) => p.toPublicJSON?.() ?? p),
+      products: rows.map((p) => p.toPublicJSON?.() ?? p), // Changed from "data" to "products"
       pagination: {
         total: count,
         page: pageNum,
@@ -424,7 +423,9 @@ export const getCategoryProductWithSlug = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Error fetching category with products by slug:", error);
+    console.error("❌ Error fetching category with products by slug:", error);
+    console.error("Error stack:", error.stack);
+    
     res.status(500).json({
       success: false,
       message: "Unable to get category or products",
